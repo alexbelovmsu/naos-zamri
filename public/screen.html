@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>НАОС, замри!</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/lib/nunito/700.css">
+<link rel="stylesheet" href="/lib/nunito/900.css">
+<style>
+:root{--felt:#fff6e6;--ink:#4b0d18;--red:#b9182f;--pine:#0f5a43;--u:min(1vw,1.7778vh)}
+*{box-sizing:border-box;margin:0;min-width:0}
+html,body{height:100%;overflow:hidden}
+body{background:#b9182f;color:var(--ink);font:700 calc(var(--u)*1.45)/1.3 Nunito,system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+h1,h2,strong,.n{font-weight:900;line-height:1.05}
+/* фетровая нашивка со строчкой по краю */
+.patch{position:fixed;background:var(--felt);border-radius:calc(var(--u)*1.8);padding:calc(var(--u)*2.2);box-shadow:0 calc(var(--u)*.5) calc(var(--u)*1.4) #2b000a66}
+.patch::before{content:"";position:absolute;inset:calc(var(--u)*.7);border:calc(var(--u)*.22) dashed #d9a441;border-radius:calc(var(--u)*1.3);pointer-events:none}
+.patch>*{position:relative}
+button{font:900 1em Nunito,sans-serif;border:0;border-radius:.7em;padding:.5em .85em;min-height:34px;background:#4b0d1818;color:var(--ink);cursor:pointer;white-space:nowrap}
+button:hover:not(:disabled){background:#4b0d1830}
+button[aria-pressed=true]{background:var(--pine);color:#fff}
+button.go{background:var(--red);color:#fff;font-size:1.35em}
+button.go:hover:not(:disabled){background:#96102a}
+button:disabled{opacity:.4;cursor:default}
+button.sure{background:var(--red)!important;color:#fff!important}
+:focus-visible{outline:3px solid #1c7fc0;outline-offset:2px}
+.lob,.live,.res{display:none}
+body[data-phase=lobby] .lob,body[data-phase=results] .res{display:block}
+body:not([data-phase=lobby]):not([data-phase=results]) .live{display:block}
+#join{left:calc(var(--u)*3);top:calc(var(--u)*14.2);width:calc(var(--u)*57);height:calc(var(--u)*33)}
+body[data-phase=lobby] #join{display:grid;grid-template-columns:calc(var(--u)*24) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:calc(var(--u)*2.4)}
+#qr{width:100%;aspect-ratio:1;background:#fff;border-radius:.8em;padding:.9em}
+#qr svg{width:100%;height:100%;display:block}
+#url{font-size:.95em;margin-top:.5em;text-align:center;overflow-wrap:anywhere;line-height:1.25}
+#url b{color:var(--red);font-weight:900;letter-spacing:.06em}
+.col{min-height:0;display:flex;flex-direction:column;height:100%}
+ol{list-style:none;padding:0;display:grid;gap:.3em;font-size:1.12em}
+ol b{color:var(--red);font-weight:900}
+.count{display:flex;align-items:baseline;gap:.4em;margin:.15em 0}
+#n{font-size:calc(var(--u)*5.6);color:var(--pine)}
+#wall{flex:1;min-height:0;display:flex;flex-wrap:wrap;gap:.3em;align-content:flex-start;overflow:hidden}
+#wall button{font-weight:700;padding:.1em .6em;min-height:0;background:#fff;box-shadow:inset 0 0 0 2px #e3c58d;border-radius:.5em;animation:in .3s}
+#wall button.off{opacity:.45}
+@keyframes in{from{transform:scale(0)}}
+#left{left:calc(var(--u)*3);top:calc(var(--u)*17);width:calc(var(--u)*24);text-align:center}
+#alive{font-size:calc(var(--u)*10);color:var(--pine)}
+#left p{font-size:1.15em}
+#round{margin-top:.5em;color:#8a5a50}
+#right{right:calc(var(--u)*3);top:calc(var(--u)*17);width:calc(var(--u)*24);min-height:calc(var(--u)*17)}
+#right h2{font-size:1.4em;color:var(--red);margin-bottom:.4em}
+#outs{display:flex;flex-wrap:wrap;gap:.15em .7em;max-height:calc(var(--u)*17);overflow:hidden;font-size:1.1em}
+#why{margin-top:.6em;font-size:.95em;color:#8a5a50}
+#bar{position:fixed;left:50%;top:calc(var(--u)*11.9);width:calc(var(--u)*30);height:calc(var(--u)*1.4);margin-left:calc(var(--u)*-15);border-radius:9em;background:#0d4a78;padding:calc(var(--u)*.25);opacity:0}
+body[data-phase=freeze] #bar{opacity:1}
+#bar i{display:block;height:100%;background:#fff;border-radius:9em;transform-origin:left}
+#winner{left:calc(var(--u)*3);top:calc(var(--u)*17);width:calc(var(--u)*25);text-align:center}
+#winner strong{display:block;font-size:calc(var(--u)*4.2);color:var(--red);overflow-wrap:anywhere}
+#winner p{font-size:1.2em;margin-top:.4em}
+#places{right:calc(var(--u)*3);top:calc(var(--u)*15);width:calc(var(--u)*25)}
+#places div{display:grid;grid-template-columns:2em 1.8em minmax(0,1fr);gap:.4em;align-items:center;font-size:1.15em;height:calc(var(--u)*2.95)}
+#places b{font-weight:900;color:var(--red)}
+#places img{height:calc(var(--u)*2.6);max-width:100%;object-fit:contain;justify-self:center}
+#places span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ctl{position:fixed;left:calc(var(--u)*3);bottom:calc(var(--u)*1);display:flex;gap:.4em;align-items:center;background:var(--felt);border-radius:1em;padding:.45em .6em;font-size:calc(var(--u)*1.12);box-shadow:0 4px 14px #2b000a55;width:max-content}
+#ctl span{gap:.25em}
+#stopmusic{margin:.8em auto 0}
+#again{position:fixed!important;right:calc(var(--u)*3);bottom:calc(var(--u)*1.4);font-size:calc(var(--u)*1.9);box-shadow:0 4px 14px #2b000a55}
+body[data-phase=lobby] #ctl .lob{display:inline-flex}
+body:not([data-phase=dance]) #stopmusic{display:none!important}
+dialog{margin:auto;width:min(760px,92vw);max-height:88vh;overflow:auto;border:0;border-radius:24px;padding:28px 30px;background:var(--felt);color:var(--ink);font-size:18px;outline:3px dashed #d9a441;outline-offset:-12px}
+dialog::backdrop{background:#2b000a99}
+dialog h2{font-size:30px;color:var(--red);margin-bottom:6px}
+#mlist{margin:14px 0}
+#mlist div{display:grid;grid-template-columns:44px minmax(0,1fr) auto 44px;gap:12px;align-items:center;padding:6px 0;border-bottom:2px dashed #e3c58d}
+#mlist span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mlist input{width:68px;font:900 17px Nunito,sans-serif;padding:6px;border:2px solid #e3c58d;border-radius:9px;background:#fff;color:var(--ink);text-align:center}
+#mlist button{padding:0;height:40px;font-size:18px}
+.mrow{display:flex;gap:10px;flex-wrap:wrap}
+#off{position:fixed;left:50%;top:1em;transform:translateX(-50%);background:#fff;border-radius:.6em;padding:.6em 1.2em;z-index:9}
+#off[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body data-phase="lobby">
+<canvas id="cv"></canvas>
+
+<main id="join" class="patch lob">
+  <div><div id="qr"></div><div id="url"></div></div>
+  <div class="col">
+    <ol>
+      <li>Наведи камеру на QR-код и впиши имя</li>
+      <li><b>Музыка играет:</b> тряси телефон!</li>
+      <li><b>Музыка стихла:</b> замри. Дёрнулся, вылетел!</li>
+      <li>Держи телефон крепко и экраном к себе</li>
+    </ol>
+    <div class="count"><span id="n" class="n">0</span><span id="nw"></span></div>
+    <div id="wall"></div>
+  </div>
+</main>
+
+<section id="left" class="patch live"><p>В шаре остались</p><div id="alive" class="n">0</div><p id="of"></p><p id="round"></p><button id="stopmusic" class="go live" title="Или пробел">Стоп, музыка!</button></section>
+<section id="right" class="patch live"><h2 id="outh">Кто вылетит?</h2><div id="outs"></div><p id="why"></p></section>
+<div id="bar"><i id="bari"></i></div>
+
+<section id="winner" class="patch res"><p>Самые крепкие нервы</p><strong id="wname"></strong><p id="wsub"></p></section>
+<section id="places" class="patch res"></section>
+
+<button id="again" class="go res">Ещё раз</button>
+<dialog id="mbox" aria-labelledby="mh">
+  <h2 id="mh">Музыка</h2>
+  <p id="minfo"></p>
+  <div id="mlist"></div>
+  <div class="mrow"><button id="madd" class="go">Добавить песни</button><button id="mclear">Убрать все</button><button id="mclose">Готово</button></div>
+  <input id="mfile" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" multiple hidden>
+</dialog>
+<footer id="ctl">
+  <span id="pace" class="lob" role="group" aria-label="Длина игры"><button data-v="short">Быстрая</button><button data-v="medium">Обычная</button><button data-v="long">Долгая</button></span>
+  <button id="bots" class="lob">+10 ботов</button>
+  <button id="nobots" class="lob">Без ботов</button>
+  <button id="clear" class="lob res">Сбросить всех</button>
+  <button id="songs" class="lob">Музыка</button>
+  <button id="mute" aria-pressed="false">Звук вкл</button>
+  <button id="full">Во весь экран</button>
+  <button id="stop" class="live">Закончить</button>
+  <button id="back" class="res">К QR-коду</button>
+  <button id="start" class="go lob" disabled>Старт</button>
+</footer>
+<div id="off" role="status" hidden>Связь с сервером пропала, переподключаюсь…</div>
+<script src="/lib/qr/qrcode.js"></script>
+<script type="module" src="/screen.js"></script>
+</body>
+</html>
